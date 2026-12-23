@@ -1,6 +1,12 @@
-# macOS IME Overlay
+<p align="center">
+  <img src="assets/sample-overlay.png" width="140" alt="IMEOverlay Icon" />
+</p>
 
-为 **macOS 原生输入法**（简体中文拼音 `SCIM`、繁体中文 `TCIM`、日文 `Kotoeri` 等）在候选栏右侧显示一张**不撑高候选栏、点击穿透、Retina 高分清晰**的透明图片。
+<h1 align="center">macOS IME Overlay</h1>
+
+<p align="center">
+  为 <strong>macOS 原生输入法</strong>（简体中文拼音 <code>SCIM</code>、繁体中文 <code>TCIM</code>、日文 <code>Kotoeri</code> 等）在候选栏右侧显示一张<strong>不撑高候选栏、点击穿透、Retina 高分清晰</strong>的透明图片。
+</p>
 
 ## 特性
 
