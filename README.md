@@ -16,7 +16,18 @@
 - **不撑高、不裁剪、不拦截点击**：以独立透明 `NSPanel` 贴合候选栏右外侧底边，向上自然探出；支持全屏应用、多桌面与屏幕边缘自动防裁切。
 - **自定义图片目录 & 定时随机切换**：支持 PNG / JPG / WebP / BMP，按长边等比缩放，每 15 分钟无重复随机切换。
 
-## 构建与安装
+## 下载与安装
+
+### 方式一：直接下载预编译版本（推荐）
+
+前往 [Releases](https://github.com/YuziO2/macos-ime-overlay/releases) 下载最新的 Universal 版本（`.dmg` 或 `.zip`，同时支持 Apple Silicon 与 Intel Mac），将 `IMEOverlay.app` 拖入 `/Applications`。
+
+> 由于使用 ad-hoc 签名、未做 Apple Developer 公证，首次打开从浏览器下载的版本如遇系统拦截，在终端执行一次即可：
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/IMEOverlay.app
+> ```
+
+### 方式二：从源码构建安装
 
 ```bash
 ./scripts/install.sh

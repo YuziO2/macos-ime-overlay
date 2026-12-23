@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version string for manual test build (e.g. 1.0.0)"
+        required: false
+        default: "0.0.0-dev"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            VERSION="${{ inputs.version }}"
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Universal IMEOverlay.app
+        run: |
+          chmod +x scripts/*.sh
+          APP_VERSION="${{ steps.meta.outputs.version }}" BUILD_UNIVERSAL=1 ./scripts/build-app.sh
+          file build/IMEOverlay.app/Contents/MacOS/IMEOverlay
+
+      - name: Package ZIP, DMG, and SHA256SUMS
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir -p dist
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/IMEOverlay.app \
+            "dist/IMEOverlay-${TAG}-macos-universal.zip"
+
+          DMG_STAGE="build/dmg-stage"
+          rm -rf "$DMG_STAGE"
+          mkdir -p "$DMG_STAGE"
+          cp -R build/IMEOverlay.app "$DMG_STAGE/"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          hdiutil create \
+            -volname "IMEOverlay" \
+            -srcfolder "$DMG_STAGE" \
+            -ov \
+            -format UDZO \
+            "dist/IMEOverlay-${TAG}-macos-universal.dmg"
+
+          (cd dist && shasum -a 256 *.zip *.dmg > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IMEOverlay-${{ steps.meta.outputs.tag }}
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES=$(cat <<EOF
+          ## IMEOverlay ${TAG} (macOS Universal: Apple Silicon & Intel)
+
+          ### 安装说明
+          1. 下载 \`IMEOverlay-${TAG}-macos-universal.dmg\`（或 \`.zip\`），将 \`IMEOverlay.app\` 拖入 \`应用程序\` 目录。
+          2. 由于应用使用本地 ad-hoc 签名、未经过 Apple Developer 公证，首次从浏览器下载打开时如遇「已损坏」或安全拦截，可在终端执行一次：
+             \`\`\`bash
+             xattr -dr com.apple.quarantine /Applications/IMEOverlay.app
+             \`\`\`
+          3. 首次打开后应用将在后台静默运行（不占顶栏和程序坞）；**再次打开 \`IMEOverlay.app\`** 即可弹出设置窗口自定义图片目录与参数。
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "IMEOverlay ${TAG}" \
+              --notes "$NOTES" \
+              --generate-notes
+          fi

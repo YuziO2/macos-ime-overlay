@@ -4,6 +4,18 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="IMEOverlay"
 BUNDLE_ID="com.yuzi.macos-ime-overlay"
+APP_VERSION="${APP_VERSION:-1.0.0}"
+APP_VERSION="${APP_VERSION#v}"
+BUILD_UNIVERSAL="${BUILD_UNIVERSAL:-0}"
+
+for arg in "$@"; do
+    case "$arg" in
+        --universal)
+            BUILD_UNIVERSAL=1
+            ;;
+    esac
+done
+
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -13,10 +25,25 @@ RES_DIR="$CONTENTS_DIR/Resources"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR" "$RES_DIR/assets"
 
-echo "Compiling $APP_NAME..."
-swiftc -O \
-    "$ROOT_DIR/Sources/main.swift" \
-    -o "$MACOS_DIR/$APP_NAME"
+if [[ "$BUILD_UNIVERSAL" == "1" ]]; then
+    echo "Compiling $APP_NAME $APP_VERSION (Universal: arm64 + x86_64)..."
+    swiftc -O -target arm64-apple-macosx13.0 \
+        "$ROOT_DIR/Sources/main.swift" \
+        -o "$BUILD_DIR/${APP_NAME}-arm64"
+    swiftc -O -target x86_64-apple-macosx13.0 \
+        "$ROOT_DIR/Sources/main.swift" \
+        -o "$BUILD_DIR/${APP_NAME}-x86_64"
+    lipo -create \
+        "$BUILD_DIR/${APP_NAME}-arm64" \
+        "$BUILD_DIR/${APP_NAME}-x86_64" \
+        -output "$MACOS_DIR/$APP_NAME"
+    rm -f "$BUILD_DIR/${APP_NAME}-arm64" "$BUILD_DIR/${APP_NAME}-x86_64"
+else
+    echo "Compiling $APP_NAME $APP_VERSION..."
+    swiftc -O \
+        "$ROOT_DIR/Sources/main.swift" \
+        -o "$MACOS_DIR/$APP_NAME"
+fi
 
 if [[ -d "$ROOT_DIR/assets" ]]; then
     for f in "$ROOT_DIR/assets/"*; do
@@ -55,9 +82,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>$APP_VERSION</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$APP_VERSION</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

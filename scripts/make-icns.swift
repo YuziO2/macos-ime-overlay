@@ -18,30 +18,6 @@ guard let srcImage = NSImage(contentsOf: inputURL),
     exit(1)
 }
 
-extension NSBezierPath {
-    var cgPathCompat: CGPath {
-        let path = CGMutablePath()
-        var points = [CGPoint](repeating: .zero, count: 3)
-        for i in 0..<elementCount {
-            switch element(at: i, associatedPoints: &points) {
-            case .moveTo:
-                path.move(to: points[0])
-            case .lineTo:
-                path.addLine(to: points[0])
-            case .curveTo, .cubicCurveTo:
-                path.addCurve(to: points[2], control1: points[0], control2: points[1])
-            case .quadraticCurveTo:
-                path.addQuadCurve(to: points[1], control: points[0])
-            case .closePath:
-                path.closeSubpath()
-            @unknown default:
-                break
-            }
-        }
-        return path
-    }
-}
-
 // Render 1024x1024 macOS HIG squircle icon (824x824 centered + subtle shadow + rim)
 func renderMasterIcon(source: CGImage, canvasSize: Int = 1024) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -66,7 +42,12 @@ func renderMasterIcon(source: CGImage, canvasSize: Int = 1024) -> CGImage {
     let iconRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
     let cornerRadius = iconRect.width * 0.2237
 
-    let squirclePath = NSBezierPath(roundedRect: iconRect, xRadius: cornerRadius, yRadius: cornerRadius).cgPathCompat
+    let squirclePath = CGPath(
+        roundedRect: iconRect,
+        cornerWidth: cornerRadius,
+        cornerHeight: cornerRadius,
+        transform: nil
+    )
 
     // Subtle macOS drop shadow
     ctx.saveGState()
