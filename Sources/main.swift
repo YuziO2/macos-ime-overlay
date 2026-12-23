@@ -991,7 +991,16 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? NSScreen.main {
             let visible = screen.frame
             if x + overlayW > visible.maxX {
-                x = max(visible.minX, panelFrame.minX - overlayW - offsetX)
+                // Insufficient space on the right: place above the right end of the candidate bar
+                // so it neither clips off-screen nor covers typed text on the left.
+                x = max(visible.minX, visible.maxX - overlayW - 4)
+                let aboveY = panelFrame.maxY + 4 + offsetY
+                if aboveY + overlayH <= visible.maxY {
+                    y = aboveY
+                } else {
+                    let belowY = panelFrame.minY - overlayH - 4
+                    y = belowY >= visible.minY ? belowY : (visible.maxY - overlayH)
+                }
             }
             if y + overlayH > visible.maxY {
                 y = visible.maxY - overlayH
